@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Voucher Table</title>
+
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet" />
+
+  <!-- jQuery and DataTables -->
+  <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css" />
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+
+  <style>
+    .custom-table th,
+    .custom-table td {
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    .custom-table thead tr:first-child th {
+      background-color: #5b88cc;
+      color: white;
+    }
+
+    .custom-table thead tr:nth-child(2) th {
+      background-color: #5e8bb2;
+      color: white;
+    }
+
+    .custom-table .grey-row td {
+      background-color: #e9ecef;
+      font-weight: bold;
+    }
+
+    .custom-table tbody tr:nth-child(even):not(.grey-row) {
+      background-color: #f8f9fa;
+    }
+
+    .custom-table tbody tr:hover td {
+      background-color: #d1ecf1;
+    }
+
+    .btn-blue {
+      background: #6b62f5;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      border: none;
+      padding: 5px;
+      text-transform: uppercase;
+      margin: 5px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container my-4">
+    <div class="table-responsive">
+      <table class="table table-bordered custom-table" id="voucherTable">
+        <thead>
+          <tr>
+            <th rowspan="2">Particulars</th>
+            <th rowspan="2">BBF</th>
+            <th colspan="3">Issued To</th>
+            <th>Receipt</th>
+            <th rowspan="2">Grand Total</th>
+          </tr>
+          <tr>
+            <th>Local Units</th>
+            <th>IV/RV Units</th>
+            <th>Total</th>
+            <th>UNIT xyz</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- Fixed rows -->
+          <tr class="grey-row">
+            <td>Voucher No</td>
+            <td colspan="6"></td>
+          </tr>
+          <tr class="grey-row">
+            <td>Voucher Date</td>
+            <td colspan="6"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="text-center mt-4">
+      <button type="button" class="btn btn-primary btn-blue">Generate DS</button>
+    </div>
+  </div>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    function calculateVoucherTable() {
+      $('#voucherTable tbody tr').each(function () {
+        let $row = $(this)
+
+        // Skip grey header rows
+        if ($row.hasClass('grey-row')) return
+
+        let bbf = parseInt($row.find('td:eq(1)').text()) || 0
+        let localIssue = parseInt($row.find('td:eq(2)').text()) || 0
+        let ivrvIssue = parseInt($row.find('td:eq(3)').text()) || 0
+        let receipt = parseInt($row.find('td:eq(5)').text()) || 0
+
+        let issueTotal = localIssue + ivrvIssue
+
+        // Total = BBF - Issue
+        let total = bbf - issueTotal
+
+        if (total < 0) {
+          $row.find('td:eq(4)').text('NA')
+        }
+
+        $row.find('td:eq(4)').text(total)
+
+        // Grand Total = Total + Receipt
+        let grandTotal = total + receipt
+        if (grandTotal < 0) {
+          $row.find('td:eq(6)').text('NA')
+        } else {
+          $row.find('td:eq(6)').text(grandTotal)
+        }
+
+        let total1 = issueTotal
+        let grandTotal1 = receipt - total1
+
+
+        if (bbf === 0) {
+          $row.find('td:eq(4)').text(total1)
+          $row.find('td:eq(6)').text(grandTotal1)
+        }
+      })
+    }
+
+    $(document).ready(function () {
+      $.ajax({
+        url: 'http://localhost:8080/api/items',
+        type: 'GET',
+        dataType: 'json',
+        success: function (data) {
+          let tbody = $('#voucherTable tbody')
+
+          data.forEach((item) => {
+            let row = `
+                                                                    <tr data-item-id="${item.item_id}" data-stock-id="${item.stock_ids}">
+                                                                      <td>${item.item_name}</td>
+                                                                      <td>${item.current_stock}</td>
+                                                                      <td>${item.total_requested}</td>
+                                                                      <td>0</td> <!-- IV/RV Units placeholder -->
+                                                                      <td></td> <!-- Auto calc -->
+                                                                      <td>${item.total_received}</td>
+                                                                      <td></td> <!-- Auto calc -->
+                                                                    </tr>
+                                                                  `
+            tbody.append(row)
+          })
+
+          calculateVoucherTable()
+        },
+        error: function (xhr, status, error) {
+          console.error('Error fetching data:', error)
+        }
+      })
+    })
+
+    $(document).ready(function () {
+
+      $('.btn-blue').on('click', function () {
+        let inventoryData = new FormData();
+        let valid = true; // flag to check if all rows are valid
+
+        // Collect data from the table rows
+        $('#voucherTable tbody tr').each(function () {
+          let $row = $(this);
+
+          // Skip grey header rows
+          if ($row.hasClass('grey-row')) return;
+
+          let itemId = $row.data('item-id');
+          let stockId = $row.data('stock-id');
+          let itemName = $row.find('td:eq(0)').text();
+          let currentStock = parseInt($row.find('td:eq(1)').text()) || 0;
+          let totalRequested = parseInt($row.find('td:eq(2)').text()) || 0;
+          let ivrvIssue = parseInt($row.find('td:eq(3)').text()) || 0;
+          let receipt = parseInt($row.find('td:eq(5)').text()) || 0;
+
+          // Calculate Grand Total
+          let issueTotal = totalRequested + ivrvIssue;
+          let total = currentStock - issueTotal;
+          let grandTotal = total + receipt;
+
+          if (grandTotal < 0) {
+            alert("Grand total should not be negative for any item: " + itemName);
+            valid = false;
+            return false; // break out of .each loop
+          }
+
+          // Add row data to form if valid
+          inventoryData.append('items[]', JSON.stringify({
+            itemId: itemId,
+            stockId: stockId,
+            itemName: itemName,
+            quantity: ivrvIssue,
+            receipt: receipt,
+            grandTotal: grandTotal
+          }));
+        });
+
+        // ✅ Stop submission if invalid
+        if (!valid) {
+          return;
+        }
+
+        // Send the data to the backend
+        $.ajax({
+          url: 'http://localhost:8080/api/saveDS',
+          type: 'POST',
+          data: inventoryData,
+          processData: false,
+          contentType: false,
+          success: function (response) {
+            alert('Data saved successfully');
+          },
+          error: function (xhr, status, error) {
+            console.error('Error saving data:', error);
+            alert('Error saving data');
+          }
+        });
+      });
+
+    })
+
+
+  </script>
+</body>
+
+</html>

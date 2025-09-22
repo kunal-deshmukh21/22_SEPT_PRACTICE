@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Stock Ledger</title>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 40px;
+        }
+
+        h2 {
+            text-align: center;
+        }
+
+        table {
+            width: 90%;
+            margin: 20px auto;
+            border-collapse: collapse;
+            box-shadow: 0px 2px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        th,
+        td {
+            border: 1px solid #ccc;
+            padding: 10px;
+            text-align: center;
+        }
+
+        th {
+            background-color: #6b62f5;
+            color: white;
+        }
+
+        tr:nth-child(even) {
+            background: #f9f9f9;
+        }
+
+        #message {
+            text-align: center;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+    <h2>Stock Ledger (Transactions)</h2>
+
+    <table id="ledgerTable">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Item Name</th>
+                <th>Batch No</th>
+                <th>ESL Date</th>
+                <th>Quantity</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Modified Date</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- Data will load here -->
+        </tbody>
+    </table>
+
+    <div id="message"></div>
+
+    <script>
+        $(document).ready(function () {
+            // Fetch all stock ledger entries
+            $.ajax({
+                url: "/getAllStockLedger",   // REST API endpoint
+                type: "GET",
+                dataType: "json",
+                success: function (data) {
+                    console.log("Ledger data:", data);
+                    let tbody = $("#ledgerTable tbody");
+                    tbody.empty();
+
+                    if (data && data.length > 0) {
+                        data.forEach(function (row) {
+                            let statusText = row.status === 1 ? "Active" : "Inactive";
+                            let formattedDate = row.modifiedDt ? row.modifiedDt.replace("T", " ") : "";
+
+                            tbody.append(
+                                `<tr>
+                                    <td>${row.id}</td>
+                                    <td>${row.item.itemName}</td>
+                                    <td>${row.batchNo}</td>
+                                    <td>${row.esl}</td>
+                                    <td>${row.quantity}</td>
+                                    <td>${row.type}</td>
+                                    <td>${statusText}</td>
+                                    <td>${formattedDate}</td>
+                                </tr>`
+                            );
+                        });
+                    } else {
+                        $("#message").css("color", "red").text("No transactions found.");
+                    }
+                },
+                error: function (err) {
+                    console.error("Error loading ledger:", err);
+                    $("#message").css("color", "red").text("Failed to load data.");
+                }
+            });
+        });
+    </script>
+</body>
+
+</html>

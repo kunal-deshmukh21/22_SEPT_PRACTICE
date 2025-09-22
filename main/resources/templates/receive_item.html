@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Receive Item</title>
+  <!-- 1. jQuery first -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+  <!-- 2. Select2 CSS and JS -->
+  <link href="/select2/css/select2.min.css" rel="stylesheet" />
+  <script src="/select2/js/select2.min.js"></script>
+
+  <style>
+    .form-container {
+      width: 50%;
+      margin: 20px auto;
+      padding: 20px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+    }
+
+    .form-container label {
+      font-weight: bold;
+      margin-top: 10px;
+      display: block;
+    }
+
+    .form-container input,
+    .form-container select {
+      width: 100%;
+      padding: 6px;
+      margin-top: 4px;
+    }
+
+    .form-container button {
+      margin-top: 20px;
+      padding: 8px 20px;
+      background-color: #6b62f5;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    #message {
+      margin-top: 10px;
+      font-weight: bold;
+    }
+
+    table {
+      width: 80%;
+      margin: 30px auto;
+      border-collapse: collapse;
+    }
+
+    table,
+    th,
+    td {
+      border: 1px solid #ccc;
+    }
+
+    th,
+    td {
+      padding: 8px;
+      text-align: center;
+    }
+
+    th {
+      background-color: #f2f2f2;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="form-container">
+    <h2>Receive Item</h2>
+    <form id="receiveForm">
+      <label for="itemSelect">Item</label>
+      <select id="itemSelect" name="itemId" required>
+        <option value="">Select an item</option>
+      </select>
+
+      <label for="quantity">Quantity</label>
+      <input type="number" id="quantity" name="quantity" min="1" required />
+
+      <label for="batchNo">Batch No</label>
+      <input type="text" id="batchNo" name="batchNo" required />
+
+      <label for="esl">ESL Date</label>
+      <input type="text" id="esl" name="esl" required />
+
+      <button type="submit">Save</button>
+    </form>
+    <div id="message" style="color:green;"></div>
+  </div>
+
+  <!-- Table to show saved data -->
+  <div class="table-container">
+    <h2 style="text-align:center;">Received Items</h2>
+    <table id="receivedTable">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Item</th>
+          <th>Batch No</th>
+          <th>ESL Date</th>
+          <th>Quantity</th>
+          <th>Received At</th>
+        </tr>
+      </thead>
+      <tbody>
+        <!-- rows will be filled dynamically -->
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    $(document).ready(function () {
+      console.log('DOM ready, initializing Select2')
+
+      // Initialize Select2
+      $('#itemSelect').select2({
+        placeholder: 'Select an item',
+        allowClear: true
+      })
+
+      // Load items for dropdown
+      function loadItems() {
+        $.ajax({
+          url: '/getItemList',
+          type: 'GET',
+          dataType: 'json',
+          success: function (data) {
+            $('#itemSelect').empty().append('<option value="">Select an item</option>')
+            if (data && data.length > 0) {
+              data.forEach(function (item) {
+                $('#itemSelect').append(
+                  $('<option>', {
+                    value: item.itemId,
+                    text: item.itemName
+                  })
+                )
+              })
+            }
+          },
+          error: function (err) {
+            console.error('Error loading items:', err)
+            $('#message').css('color', 'red').text('Failed to load items.')
+          }
+        })
+      }
+
+      // Load received items into table
+      function loadReceivedItems() {
+        $.ajax({
+          url: '/getReceivedItems',
+          type: 'GET',
+          dataType: 'json',
+          success: function (data) {
+            let rows = ''
+            if (data && data.length > 0) {
+              data.forEach(function (rec) {
+                rows += `<tr>
+                              <td>${rec.item.itemId}</td>
+                              <td>${rec.item.itemName}</td>
+                              <td>${rec.batchNo}</td>
+                              <td>${rec.esl}</td>
+                              <td>${rec.quantity}</td>
+                              <td>${rec.receivedAt}</td
+                            </tr>`
+              })
+            } else {
+              rows = `<tr><td colspan="4">No data found</td></tr>`
+            }
+            $('#receivedTable tbody').html(rows)
+          },
+          error: function (err) {
+            console.error('Error fetching received items:', err)
+          }
+        })
+      }
+
+      // Submit form via AJAX
+      $('#receiveForm').on('submit', function (e) {
+        e.preventDefault()
+
+        const payload = {
+          item: { itemId: parseInt($('#itemSelect').val()) },
+          quantity: parseInt($('#quantity').val()),
+          batchNo: $('#batchNo').val(),
+          esl: $('#esl').val()
+        }
+
+        $.ajax({
+          url: '/saveItemReceive',
+          type: 'POST',
+          contentType: 'application/json',
+          data: JSON.stringify(payload),
+          success: function (response) {
+            $('#message').css('color', 'green').text('Item received successfully!')
+            $('#receiveForm')[0].reset()
+            $('#itemSelect').val(null).trigger('change')
+            loadReceivedItems() // refresh table after save
+          },
+          error: function (err) {
+            console.error('Error saving item:', err)
+            $('#message').css('color', 'red').text('Error saving item.')
+          }
+        })
+      })
+
+      // Initial load
+      loadItems()
+      loadReceivedItems()
+    })
+  </script>
+</body>
+
+</html>
